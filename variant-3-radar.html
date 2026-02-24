@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Porównywarka Kandydatów - Radar Kompetencji</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js do renderowania pięknej pajęczyny -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-100 font-sans p-6 text-gray-800">
+
+    <div class="max-w-6xl mx-auto space-y-6">
+        
+        <header class="bg-white p-5 rounded-xl shadow-sm flex items-center justify-between border border-gray-200">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800">Analiza Porównawcza (Radar)</h1>
+                <p class="text-sm text-slate-500 mt-1">Zagregowane macierze na domeny z 50+ skilli jednostkowych.</p>
+            </div>
+            
+            <!-- Kontrolki PM-a do analizy osób z zespołu -->
+            <div class="flex gap-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
+                <div class="flex flex-col gap-1">
+                    <label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Kandydat / Profil A (Niebieski)</label>
+                    <select id="user1Select" class="border p-2 rounded text-sm w-48 shadow-sm focus:ring-blue-500 focus:border-blue-500" onchange="updateChart()"></select>
+                </div>
+                <div class="flex flex-col gap-1">
+                    <label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Kandydat / Profil B (Czerwony)</label>
+                    <select id="user2Select" class="border p-2 rounded text-sm w-48 shadow-sm focus:ring-red-500 focus:border-red-500" onchange="updateChart()">
+                        <option value="">-- Brak (Tylko osoba A) --</option>
+                    </select>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <!-- Lewa Sekcja z Canvasem (Wykres pajęczynowy agregujący wiedzę) -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 col-span-2">
+                <h2 class="font-bold text-lg mb-4 text-center">Obszary Zespołowe i Technologiczne</h2>
+                <div class="w-full max-w-[600px] mx-auto aspect-square relative flex items-center justify-center p-4">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Prawa sekcja tekstowa i statystyczna dla obu profili -->
+            <div class="space-y-4">
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 border-t-4 border-t-blue-500">
+                    <h3 id="panelA_Name" class="font-bold text-slate-800 text-lg">Wybierz osobę A</h3>
+                    <p class="text-xs text-slate-500 mb-4 uppercase">Kluczowe Mocne strony (Poziom 3):</p>
+                    <ul id="panelA_Skills" class="text-sm text-slate-700 list-disc list-inside space-y-1 bg-slate-50 p-3 rounded">
+                        <!-- Uzupełniane JSem -->
+                    </ul>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 border-t-4 border-t-red-500" id="panelB_Container" style="opacity: 0.5;">
+                    <h3 id="panelB_Name" class="font-bold text-slate-800 text-lg">-- (Brak osoby do porównania) --</h3>
+                    <p class="text-xs text-slate-500 mb-4 uppercase">Kluczowe Mocne strony (Poziom 3):</p>
+                    <ul id="panelB_Skills" class="text-sm text-slate-700 list-disc list-inside space-y-1 bg-slate-50 p-3 rounded">
+                        <li>...</li>
+                    </ul>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        // Osie Główne, ułatwiające UX. Nie można stworzyć Radaru dla 50 szczegółowych twardych wpisów!
+        const domains = ["Frontend", "Backend API", "Relacyjne Bazy", "Cloud DevOps", "Mobile Apps", "Architektura / SysDesign"];
+        
+        // Zmockowani kandydaci i ich zagregowane statystyki osi w przedziale 0.0 do 3.0 (średnia ważona)
+        const developers = [
+            { id: 1, name: "Janek Kowalski (Senior Backend)", radar: [0.5, 3.0, 2.8, 1.5, 0.0, 2.5], top: ["Node.js", "Java", "Architektura Mikroserwisów", "Postgres SQL"] },
+            { id: 2, name: "Anna Nowak (Senior Frontend)", radar: [3.0, 1.2, 0.5, 0.8, 2.5, 1.0], top: ["React", "TypeScript", "UX / UI Design", "Cypress"] },
+            { id: 3, name: "Michał Wiśniewski (DevOps/Cloud)", radar: [0.2, 1.5, 1.8, 3.0, 0.0, 2.8], top: ["AWS (Certified)", "Terraform", "Kubernetes", "Linux CI/CD"] },
+            { id: 4, name: "Kasia Wójcik (Fullstack Dev)", radar: [2.5, 2.5, 1.8, 1.0, 0.8, 1.5], top: ["Angular", "C# .NET Core", "SQL Server"] }
+        ];
+
+        let radarInstance = null; // Przechowuje obiekt Chart.js dla nadpisywania wykresu po selekcji 
+
+        // 1. Zasilanie select boxów danymi początkowymi
+        function initSelects() {
+            const s1 = document.getElementById('user1Select');
+            const s2 = document.getElementById('user2Select');
+            
+            developers.forEach(d => {
+                s1.innerHTML += `<option value="${d.id}">${d.name}</option>`;
+                s2.innerHTML += `<option value="${d.id}">${d.name}</option>`;
+            });
+            s1.value = 1; // Domyslnie Janek
+            s2.value = 2; // Domyslnie Anna dla wizualnego efektu nakładania
+            
+            initChart();
+        }
+
+        // 2. Inicjalizacja Radaru Chart.JS (Canvas renderujący super-płynny geometryczny poligon z danymi macierzy)
+        function initChart() {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            
+            // Konfiguracja i rysowanie
+            radarInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: domains,
+                    datasets: []
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: { // Scale od 0 do 3 bazując na systemie oceniania kompetencji klienta (1,2,3)
+                            min: 0,
+                            max: 3,
+                            ticks: { stepSize: 1, color: '#64748b', font: {size: 10}},
+                            grid: { color: '#e2e8f0'},
+                            angleLines: { color: '#e2e8f0' },
+                            pointLabels: {
+                                font: { size: 12, weight: '600' },
+                                color: '#334155'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { padding: 20 } },
+                        tooltip: { backgroundColor: 'rgba(15, 23, 42, 0.9)'}
+                    }
+                }
+            });
+
+            updateChart(); // Wypełnij bazą z selectów po starcie
+        }
+
+        // 3. Logika wywoływana podczas przełączania użytkowników 
+        function updateChart() {
+            const val1 = parseInt(document.getElementById('user1Select').value);
+            const val2 = parseInt(document.getElementById('user2Select').value);
+            
+            const pA = developers.find(d => d.id === val1);
+            const pB = val2 ? developers.find(d => d.id === val2) : null;
+
+            // Wyczyszczenie datasets przed odrysowaniem wykresu
+            radarInstance.data.datasets = [];
+
+            // Profil Główny (Niebieski - zawsze istnieje na dashboardzie)
+            if(pA) {
+                radarInstance.data.datasets.push({
+                    label: pA.name,
+                    data: pA.radar,
+                    backgroundColor: 'rgba(59, 130, 246, 0.35)', // Półtransparentny ładny blue do nakładania
+                    borderColor: 'rgb(37, 99, 235)',
+                    pointBackgroundColor: 'rgb(37, 99, 235)',
+                    borderWidth: 2,
+                    fill: true
+                });
+                document.getElementById('panelA_Name').textContent = pA.name;
+                document.getElementById('panelA_Skills').innerHTML = pA.top.map(s => `<li>${s}</li>`).join('');
+            }
+
+            // Profil Zestawiany (Czerwony - dla kontrastu - ładujący się tylko jeśli PM z listy drugiego dropdowna kogoś wrzuci)
+            if(pB) {
+                radarInstance.data.datasets.push({
+                    label: pB.name,
+                    data: pB.radar,
+                    backgroundColor: 'rgba(239, 68, 68, 0.35)', // Półtransparentny red z efektem przenikania z blue (robio sie purpurowe strefy T-Shape!)
+                    borderColor: 'rgb(220, 38, 38)',
+                    pointBackgroundColor: 'rgb(220, 38, 38)',
+                    borderWidth: 2,
+                    fill: true
+                });
+                document.getElementById('panelB_Name').textContent = pB.name;
+                document.getElementById('panelB_Container').style.opacity = '1';
+                document.getElementById('panelB_Skills').innerHTML = pB.top.map(s => `<li>${s}</li>`).join('');
+            } else {
+                document.getElementById('panelB_Name').textContent = "-- (Wybierz Profil do porównania) --";
+                document.getElementById('panelB_Container').style.opacity = '0.5';
+                document.getElementById('panelB_Skills').innerHTML = "<li>Wybierz osobę z listy, by zderzyć jej wiedzę z osobą na wykresie.</li>";
+            }
+
+            radarInstance.update(); // Komenda API animująca gładko ChartJS od wewnątrz bez rzucania widokami/brutalnego przeładowywania i iframe'ów
+        }
+
+        window.onload = initSelects;
+    </script>
+</body>
+</html>

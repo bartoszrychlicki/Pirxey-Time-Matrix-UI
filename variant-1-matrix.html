@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Macierz Kompetencji - Widok dla Project Managera</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .table-container { max-height: 65vh; overflow: auto; position: relative; }
+        table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 800px; }
+        
+        .sticky-col { position: sticky; left: 0; z-index: 30; background: white; box-shadow: 1px 0 0 #e5e7eb; }
+        .sticky-header-row-1 th { position: sticky; top: 0; z-index: 20; background-color: #f3f4f6; border-bottom: 2px solid #e5e7eb; box-shadow: 0 1px 0 #e5e7eb; }
+        .sticky-header-row-2 th { position: sticky; top: 40px; z-index: 20; background-color: #f9fafb; box-shadow: 0 1px 0 #e5e7eb; }
+        .sticky-corner-1 { position: sticky; top: 0; left: 0; z-index: 40; background-color: #f3f4f6; }
+        .sticky-corner-2 { position: sticky; top: 40px; left: 0; z-index: 40; background-color: #f9fafb; border-right: 1px solid #e5e7eb;}
+        
+        /* Zmienione orientacje tekstów na skośne - kompromis między czytelnością a miejscem */
+        .skill-header {
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            padding: 10px 4px;
+            font-size: 0.75rem;
+            color: #4b5563;
+            max-height: 140px;
+            text-align: left;
+        }
+
+        .cell-data { width: 35px; height: 35px; text-align: center; border-right: 1px solid #f3f4f6; border-bottom: 1px solid #f3f4f6; }
+        
+        /* Komórki Kategorii (Sumaryczne) */
+        .summary-cell { background-color: #fdfdfd; cursor: pointer; transition: 0.2s; border-right: 1px solid #e5e7eb; }
+        .summary-cell:hover { background-color: #f3f4f6; }
+        
+        /* Wygląd Kropkowy na kategoriach - zamiast liczby pokażmy kolorowy kwadrat z "Maksymalnym LvL-em" w dziedzinie */
+        .level-box { display: inline-flex; justify-content: center; align-items: center; width: 22px; height: 22px; border-radius: 4px; font-weight: bold; font-size: 0.7rem; }
+        .lvl-0 { background: transparent; color: #d1d5db; }
+        .lvl-1 { background: #dbeafe; color: #1e40af; }
+        .lvl-2 { background: #3b82f6; color: white; }
+        .lvl-3 { background: #1e3a8a; color: white; }
+        .lvl-pill { border: 1px solid #e5e7eb; padding: 2px 8px; border-radius: 99px; font-size: 0.75rem; background: white;}
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 p-6 font-sans">
+
+    <div class="max-w-[1400px] mx-auto space-y-4">
+        
+        <!-- NAGŁÓWEK I WYSZUKIWARKA DLA PM'a -->
+        <div class="bg-white p-5 rounded-lg shadow-sm border border-gray-200">
+            <h1 class="text-2xl font-bold text-gray-900 mb-1">Znajdź do projektu (Resource Finder)</h1>
+            <p class="text-sm text-gray-500 mb-5">Buduj zapytania opierając się na wymaganych technologiach, aby zawęzić wyniki.</p>
+            
+            <!-- PM Wymagania Kreator -->
+            <div class="flex flex-wrap items-center gap-3">
+                <span class="text-sm font-medium text-gray-700 w-full md:w-auto">Wymagane kompetencje:</span>
+                
+                <select id="filterSkill" class="border border-gray-300 rounded-md px-3 py-1.5 text-sm bg-gray-50 outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">-- Wybierz skill --</option>
+                    <!-- Opcje wygenerowane przez JS -->
+                </select>
+
+                <select id="filterLevel" class="border border-gray-300 rounded-md px-3 py-1.5 text-sm bg-gray-50 outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="1">Min. Poziom 1</option>
+                    <option value="2">Min. Poziom 2</option>
+                    <option value="3">Wymagany Ekspert (3)</option>
+                </select>
+
+                <button onclick="addFilter()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-1.5 rounded-md shadow-sm transition">
+                    + Dodaj wymóg
+                </button>
+            </div>
+
+            <!-- Aktywne Filtry (Pills) -->
+            <div id="activeFiltersContainer" class="mt-4 flex flex-wrap gap-2 hidden">
+                <!-- Pigułki (Pills) wejdą tu z JS -->
+            </div>
+        </div>
+
+        <!-- SEKCJA MACIERZY GRUPOWANEJ -->
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+            <div class="flex justify-between items-center p-3 border-b bg-gray-50">
+                <div class="text-sm text-gray-600 flex items-center gap-2">
+                    <span id="resultsCount" class="font-bold text-gray-900">0</span> pasujących pracowników
+                </div>
+                <!-- Legenda u góry przycięta do mniejszych rozmiarów -->
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="text-gray-500 mr-1">Ocena (0-3):</span>
+                    <span class="lvl-pill shadow-sm text-gray-400">0 - Brak</span>
+                    <span class="lvl-pill shadow-sm text-blue-800 bg-blue-50">1 - Podstawy</span>
+                    <span class="lvl-pill shadow-sm text-white bg-blue-500 border-blue-500">2 - Samodzielny</span>
+                    <span class="lvl-pill shadow-sm text-white bg-blue-900 border-blue-900">3 - Ekspert</span>
+                </div>
+            </div>
+
+            <div class="table-container" id="matrixContainer">
+                <table id="matrixTable">
+                    <thead id="matrixHead"></thead>
+                    <tbody id="matrixBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // MOCKUP BAZY WIEDZY Z PODZIAŁEM NA KATEGORIE
+        const categories = {
+            "Frontend": ["HTML/CSS", "JS (ES6+)", "TypeScript", "React", "Angular", "Vue.js", "Tailwind"],
+            "Backend": ["Node.js", "Python", "Java", "C#", "PHP", "Go"],
+            "Data & AI": ["SQL", "MongoDB", "Redis", "Elastic", "Machine Learning"],
+            "DevOps / Cloud": ["AWS", "Azure", "Docker", "Kubernetes", "CI/CD", "Linux", "Terraform"]
+        };
+
+        const flatSkillsList = Object.values(categories).flat();
+
+        // STAN APLIKACJI
+        // Przechowujemy rozwinięte kolumny - Domyślnie NIE rozwijamy nic (oszczędza ogromnie ekran PMa!)
+        let expandedCategories = new Set();
+        // Przechowujemy nałożone filtry (wymagania na role PM'a)
+        let activeFilters = []; 
+
+        // Generowanie pracowników (MOCK Data - celowo tylko 30, żeby skupić się na funkcjonalności PMa, ale udźwignie łatwo 150)
+        const developers = Array.from({ length: 30 }, (_, i) => {
+            let devSkills = {};
+            flatSkillsList.forEach(skill => {
+                const rnd = Math.random();
+                let lvl = 0;
+                // Generuj T-shape profil. Przewaga frontu u parzystych, backendu u nieparzystych.
+                if (i % 2 === 0 && categories["Frontend"].includes(skill) && rnd > 0.4) lvl = Math.floor(Math.random() * 3) + 1;
+                else if (i % 2 !== 0 && categories["Backend"].includes(skill) && rnd > 0.4) lvl = Math.floor(Math.random() * 3) + 1;
+                else if (rnd > 0.8) lvl = Math.floor(Math.random() * 2) + 1; 
+                devSkills[skill] = lvl;
+            });
+            return {
+                id: i,
+                name: `Pracownik ${i+1}`,
+                role: i % 2 === 0 ? "Frontend Dev" : "Backend Dev",
+                skills: devSkills
+            };
+        });
+
+        // INIT DROPDOWNÓW Z OPCJAMI
+        function initFiltersDropdown() {
+            const select = document.getElementById('filterSkill');
+            for (const [catName, skills] of Object.entries(categories)) {
+                let optgroup = document.createElement('optgroup');
+                optgroup.label = catName;
+                skills.forEach(skill => {
+                    let option = document.createElement('option');
+                    option.value = skill;
+                    option.textContent = skill;
+                    optgroup.appendChild(option);
+                });
+                select.appendChild(optgroup);
+            }
+        }
+
+        // AKCJA: DODAJ NOWY WYMÓG PM'A
+        function addFilter() {
+            const skill = document.getElementById('filterSkill').value;
+            const level = parseInt(document.getElementById('filterLevel').value, 10);
+            
+            if(!skill) return alert("Wybierz kompetencję najpierw!");
+            
+            // Unikaj duplikatów
+            const exists = activeFilters.find(f => f.skill === skill);
+            if(exists) exists.level = level; 
+            else activeFilters.push({ skill, level });
+
+            // Automatycznie rozwiń kategorię dla poszukiwanego skilla dla ułatwienia odczytu PM'owi!
+            for(const [cat, skList] of Object.entries(categories)){
+                if(skList.includes(skill)) expandedCategories.add(cat);
+            }
+            
+            renderFilterPills();
+            renderTable();
+        }
+
+        // USUŃ WYMÓG
+        function removeFilter(skillName) {
+            activeFilters = activeFilters.filter(f => f.skill !== skillName);
+            renderFilterPills();
+            renderTable();
+        }
+
+        // RENDEROWANIE PIŁGUEK Z FILTRAMI (UI Wyszukiwania)
+        function renderFilterPills() {
+            const container = document.getElementById('activeFiltersContainer');
+            if (activeFilters.length === 0) {
+                container.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+            container.classList.remove('hidden');
+            let html = '';
+            activeFilters.forEach(f => {
+                html += `
+                    <div class="flex items-center gap-2 bg-blue-100 border border-blue-200 text-blue-800 text-sm px-3 py-1.5 rounded-full">
+                        <span class="font-bold">${f.skill}</span> <span class="text-xs">≥ Lvl ${f.level}</span>
+                        <button onclick="removeFilter('${f.skill}')" class="ml-1 text-blue-500 hover:text-blue-900 focus:outline-none">✕</button>
+                    </div>`;
+            });
+            // Button resetu całości
+            html += `<button onclick="activeFilters = []; renderFilterPills(); renderTable();" class="text-sm text-gray-500 hover:text-gray-800 underline ml-2">Wyczyść filtry</button>`;
+            container.innerHTML = html;
+        }
+
+        // AKCJA ZWIJANIA/ROZWIJANIA KOLUMN TABELI
+        function toggleCategory(catName) {
+            if(expandedCategories.has(catName)) expandedCategories.delete(catName);
+            else expandedCategories.add(catName);
+            renderTable();
+        }
+
+        // CORE SYSTEM: BUDOWA INTERAKTYWNEJ TABELI
+        function renderTable() {
+            // Faza 1: Obliczenie z kogo budujemy tabelę (Filtrowanie wyników pod szukanie kandydata)
+            const filteredDevs = developers.filter(dev => {
+                // Jeśli nie spełnia choc jednej restrykcji - odrzucamy go
+                return activeFilters.every(req => dev.skills[req.skill] >= req.level);
+            });
+            document.getElementById("resultsCount").textContent = filteredDevs.length;
+
+            const thead = document.getElementById('matrixHead');
+            const tbody = document.getElementById('matrixBody');
+            
+            // Przygotowanie widocznych kolumn w thead i tbody
+            let topHeaderHTML = `<tr class="sticky-header-row-1"><th class="sticky-corner-1 w-64 text-left px-4 py-2 border-r border-gray-200 min-w-[200px]">Grupa Kompetencji:</th>`;
+            let bottomHeaderHTML = `<tr class="sticky-header-row-2"><th class="sticky-corner-2 px-4 py-3 text-left font-medium text-gray-600 shadow-sm border-b">Imię i Stanowisko</th>`;
+            
+            for (const [catName, catSkills] of Object.entries(categories)) {
+                const isExpanded = expandedCategories.has(catName);
+                
+                if (isExpanded) {
+                    // Budowa UI rozbitych kolumn szczegółowych
+                    topHeaderHTML += `
+                        <th colspan="${catSkills.length}" class="text-center py-2 px-2 border-r border-gray-200 bg-gray-50 text-gray-700 text-sm font-semibold">
+                            <div class="flex items-center justify-between px-2 cursor-pointer text-blue-600 hover:text-blue-800 transition" onclick="toggleCategory('${catName}')">
+                                <span>${catName}</span> <span class="text-xs ml-2 py-0.5 px-2 bg-white rounded border">Zwiń [–]</span>
+                            </div>
+                        </th>`;
+                    catSkills.forEach(skill => {
+                        // Sprawdź czy ten konkretny skill nie jest czasem podswietlony filtrem (zaznaczamy w nagłówku wizualnie)
+                        const isFiltered = activeFilters.some(f => f.skill === skill);
+                        const bgClass = isFiltered ? "bg-blue-50 text-blue-800" : "bg-white group-hover:bg-gray-50";
+                        bottomHeaderHTML += `<th class="border-b border-r ${bgClass}"><div class="skill-header group">${skill}</div></th>`;
+                    });
+                } else {
+                    // WIDOK ZWINIĘTY (Uproszczony rzut oka)
+                    topHeaderHTML += `
+                        <th rowspan="2" class="border-b border-r px-2 py-2 w-32 summary-cell" onclick="toggleCategory('${catName}')">
+                            <div class="flex flex-col items-center gap-1 text-blue-600 text-sm group">
+                                <span class="font-semibold text-center leading-tight whitespace-nowrap overflow-hidden text-ellipsis">${catName}</span>
+                                <span class="text-[10px] text-gray-500 bg-gray-100 rounded px-1 group-hover:bg-gray-200 mt-1">Rozwiń [+]</span>
+                            </div>
+                        </th>`;
+                }
+            }
+            topHeaderHTML += "</tr>";
+            bottomHeaderHTML += "</tr>";
+            thead.innerHTML = topHeaderHTML + bottomHeaderHTML;
+
+            // Renderowanie pracownikow
+            let bodyHTML = '';
+            if (filteredDevs.length === 0) {
+                bodyHTML = `<tr><td colspan="50" class="text-center py-10 text-gray-500 font-medium bg-gray-50 border-t">Brak kandydatów z takimi twardymi wymogami... Spróbuj obniżyć wymagany poziom.</td></tr>`;
+            }
+
+            filteredDevs.forEach(dev => {
+                let tr = `<tr class="hover:bg-blue-50/50 transition">
+                            <td class="sticky-col border-b border-r px-4 py-2 bg-white">
+                                <div class="font-medium text-sm text-gray-800">${dev.name}</div>
+                                <div class="text-[10px] text-gray-500 mt-0.5">${dev.role}</div>
+                            </td>`;
+
+                for (const [catName, catSkills] of Object.entries(categories)) {
+                    const isExpanded = expandedCategories.has(catName);
+
+                    if (isExpanded) {
+                        catSkills.forEach(skill => {
+                            let lvl = dev.skills[skill];
+                            let cellVal = lvl > 0 ? `<span class="level-box lvl-${lvl}">${lvl}</span>` : `<span class="text-gray-300">-</span>`;
+                            const isFiltered = activeFilters.some(f => f.skill === skill);
+                            const overrideClass = isFiltered ? "bg-blue-50/40" : "";
+                            
+                            tr += `<td class="cell-data ${overrideClass} border-b border-r text-sm" title="${skill}: ${lvl}">${cellVal}</td>`;
+                        });
+                    } else {
+                        // Kiedy zablokowane -> Liczymy maksa jaki kandydat wyciąga w tej zdefiniowanej grupie (dla T-Shape preview)
+                        const maxLvlInCat = Math.max(...catSkills.map(s => dev.skills[s] || 0));
+                        let summaryInfo = maxLvlInCat > 0 
+                                          ? `<span class="level-box lvl-${maxLvlInCat}">${maxLvlInCat}</span>` 
+                                          : `<span class="text-gray-300 text-xs">-</span>`;
+
+                        tr += `<td class="text-center border-b border-r text-sm cursor-pointer" onclick="toggleCategory('${catName}')" title="Rozwiń kategorię">${summaryInfo}</td>`;
+                    }
+                }
+                tr += "</tr>";
+                bodyHTML += tr;
+            });
+            
+            tbody.innerHTML = bodyHTML;
+        }
+
+        window.onload = () => {
+            initFiltersDropdown();
+            renderTable();
+        };
+    </script>
+</body>
+</html>

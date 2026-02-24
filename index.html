@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UI Experiments – Macierz Kompetencji</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ── Top bar ── */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            height: 56px;
+            background: #1e293b;
+            border-bottom: 1px solid #334155;
+            flex-shrink: 0;
+        }
+
+        .topbar h1 {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            color: #f1f5f9;
+        }
+
+        .topbar h1 span {
+            color: #60a5fa;
+        }
+
+        .topbar .meta {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        /* ── Tab strip ── */
+        .tab-strip {
+            display: flex;
+            gap: 0;
+            background: #1e293b;
+            border-bottom: 2px solid #334155;
+            padding: 0 16px;
+            flex-shrink: 0;
+        }
+
+        .tab-btn {
+            position: relative;
+            padding: 12px 20px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #94a3b8;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            transition: color 0.2s;
+            white-space: nowrap;
+        }
+
+        .tab-btn:hover {
+            color: #e2e8f0;
+        }
+
+        .tab-btn.active {
+            color: #60a5fa;
+        }
+
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #3b82f6;
+            border-radius: 2px 2px 0 0;
+        }
+
+        .tab-btn .badge {
+            display: inline-block;
+            margin-left: 8px;
+            padding: 2px 8px;
+            font-size: 10px;
+            font-weight: 700;
+            border-radius: 99px;
+            background: #334155;
+            color: #94a3b8;
+        }
+
+        .tab-btn.active .badge {
+            background: rgba(59, 130, 246, 0.2);
+            color: #60a5fa;
+        }
+
+        /* ── Iframe container ── */
+        .frame-area {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .frame-area iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: #fff;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        .frame-area iframe.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* ── Keyboard hints ── */
+        .kbd-hint {
+            display: none;
+            font-size: 11px;
+            color: #475569;
+        }
+        @media (min-width: 768px) {
+            .kbd-hint { display: flex; gap: 12px; align-items: center; }
+        }
+        .kbd-hint kbd {
+            display: inline-block;
+            padding: 1px 6px;
+            font-size: 10px;
+            font-family: monospace;
+            background: #334155;
+            border: 1px solid #475569;
+            border-radius: 3px;
+            color: #94a3b8;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top bar -->
+    <div class="topbar">
+        <h1><span>●</span> UI Experiments – Macierz Kompetencji</h1>
+        <div class="kbd-hint">
+            <span><kbd>1</kbd>–<kbd>4</kbd> przełącz wariant</span>
+        </div>
+        <div class="meta">4 warianty · Prezentacja</div>
+    </div>
+
+    <!-- Tab strip -->
+    <div class="tab-strip" id="tabStrip">
+        <button class="tab-btn active" data-idx="0" onclick="switchTab(0)">
+            Wariant 1: Macierz Tabelaryczna
+            <span class="badge">Table</span>
+        </button>
+        <button class="tab-btn" data-idx="1" onclick="switchTab(1)">
+            Wariant 2: Widok Kartowy
+            <span class="badge">Cards</span>
+        </button>
+        <button class="tab-btn" data-idx="2" onclick="switchTab(2)">
+            Wariant 3: Radar Porównawczy
+            <span class="badge">Radar</span>
+        </button>
+        <button class="tab-btn" data-idx="3" onclick="switchTab(3)">
+            Wariant 4: Unified Flow
+            <span class="badge">All-in-one</span>
+        </button>
+    </div>
+
+    <!-- Iframe area -->
+    <div class="frame-area" id="frameArea">
+        <iframe src="variant-1-matrix.html" class="visible" data-idx="0"></iframe>
+        <iframe src="variant-2-cards.html" data-idx="1"></iframe>
+        <iframe src="variant-3-radar.html" data-idx="2"></iframe>
+        <iframe src="variant-4-unified.html" data-idx="3"></iframe>
+    </div>
+
+    <script>
+        let currentTab = 0;
+
+        function switchTab(idx) {
+            if (idx === currentTab) return;
+            currentTab = idx;
+
+            // Update tab buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.idx) === idx);
+            });
+
+            // Update iframes
+            document.querySelectorAll('.frame-area iframe').forEach(frame => {
+                frame.classList.toggle('visible', parseInt(frame.dataset.idx) === idx);
+            });
+        }
+
+        // Keyboard shortcuts: 1-4
+        document.addEventListener('keydown', (e) => {
+            // Don't trigger if user is typing in an input
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+            const num = parseInt(e.key);
+            if (num >= 1 && num <= 4) {
+                switchTab(num - 1);
+            }
+            // Arrow keys
+            if (e.key === 'ArrowRight' && currentTab < 3) switchTab(currentTab + 1);
+            if (e.key === 'ArrowLeft' && currentTab > 0) switchTab(currentTab - 1);
+        });
+    </script>
+
+</body>
+</html>

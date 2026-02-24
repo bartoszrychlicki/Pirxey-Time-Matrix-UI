@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Widok Zadaniowy - Wyszukiwarka Ekspertów</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 font-sans text-gray-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Top Navbar -->
+    <header class="bg-white border-b px-6 py-4 flex justify-between items-center shadow-sm z-10 shrink-0">
+        <div>
+            <h1 class="text-xl font-bold text-gray-900">Baza Kompetencji</h1>
+            <p class="text-xs text-gray-500">Przegląd według technologii (Card-View)</p>
+        </div>
+        <div class="relative">
+            <input type="text" id="skillSearch" placeholder="Filtruj listę skilli..." class="border rounded-md px-4 py-2 text-sm w-64 focus:outline-blue-500 bg-gray-50" oninput="filterSkillsSidebar()">
+        </div>
+    </header>
+
+    <!-- Main Layout: Sidebar + Main Content -->
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- Lewy Panel: Grupy i Skille -->
+        <aside class="w-72 bg-white border-r overflow-y-auto shrink-0 pb-10" id="sidebar">
+            <div class="p-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">Katalog Skilli (50)</div>
+            <div id="skillsMenu" class="flex flex-col">
+                <!-- Zostanie wygenerowane przez JS -->
+            </div>
+        </aside>
+
+        <!-- Prawy Panel: Kafelki ludzi (Board) -->
+        <main class="flex-1 overflow-y-auto bg-gray-50 p-6">
+            <div id="welcomeMessage" class="flex flex-col items-center justify-center h-full text-gray-400">
+                <svg class="w-16 h-16 mb-4 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                <h2 class="text-xl font-medium">Wybierz kompetencję z listy po lewej</h2>
+                <p class="text-sm mt-2">Aby zobaczyć pracowników z wymaganym skillem.</p>
+            </div>
+            
+            <div id="resultsBoard" class="hidden">
+                <div class="mb-6 flex items-center justify-between border-b pb-4">
+                    <h2 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                        <span id="activeSkillTitle" class="text-blue-600">Skill</span> 
+                        <span class="text-gray-400 text-lg font-normal block"> - znalezieni pracownicy</span>
+                    </h2>
+                </div>
+
+                <!-- Kontenery dla poziomów 3, 2 i 1 -->
+                <div id="level-3-section" class="mb-8">
+                    <h3 class="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4 flex items-center"><span class="w-3 h-3 bg-blue-900 rounded mr-2"></span> Poziom 3 (Eksperci - Samodzielni Liderzy)</h3>
+                    <div id="grid-lvl-3" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+                </div>
+
+                <div id="level-2-section" class="mb-8">
+                    <h3 class="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4 flex items-center"><span class="w-3 h-3 bg-blue-500 rounded mr-2"></span> Poziom 2 (Średniozaawansowani)</h3>
+                    <div id="grid-lvl-2" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+                </div>
+
+                <div id="level-1-section" class="mb-8">
+                    <h3 class="text-sm font-bold text-gray-500 uppercase tracking-wider mb-4 flex items-center"><span class="w-3 h-3 bg-blue-100 rounded mr-2"></span> Poziom 1 (Zainteresowani / Podstawy)</h3>
+                    <div id="grid-lvl-1" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Baza Kategorii (Mockup)
+        const categories = {
+            "Frontend": ["HTML/CSS", "React", "Vue.js", "Angular"],
+            "Backend": ["Node.js", "Python", "Java", "PHP", "C#"],
+            "Cloud & DevOps": ["AWS", "Docker", "Kubernetes", "Linux"],
+            "Databases": ["PostgreSQL", "MongoDB", "Redis"]
+        };
+
+        const flatSkills = Object.values(categories).flat();
+
+        // Losowi Deweloperzy
+        const developers = Array.from({ length: 60 }, (_, i) => {
+            let devSkills = {};
+            flatSkills.forEach(skill => {
+                // Tylko niektóre skille dostają punkty, żeby nie było tłoku
+                if (Math.random() > 0.7) devSkills[skill] = Math.floor(Math.random() * 3) + 1;
+            });
+            return { id: i, name: `Kandydat ${i+1}`, role: i % 2 === 0 ? "Fullstack Dev" : "Cloud Engineer", skills: devSkills };
+        });
+
+        // Generuj UI Sidebaru (Lista skilli wg kategorii)
+        function renderSidebar() {
+            const menu = document.getElementById('skillsMenu');
+            menu.innerHTML = '';
+            for (const [catName, skills] of Object.entries(categories)) {
+                let html = `<div class="px-4 py-2 bg-gray-100 border-b text-sm font-bold text-gray-700 skill-category">${catName}</div>`;
+                skills.forEach(skill => {
+                    // Oblicz ile osób zna w ogóle ten skill
+                    const peopleCount = developers.filter(d => d.skills[skill]).length;
+                    html += `
+                        <button onclick="loadSkillBoard('${skill}')" class="skill-item flex w-full justify-between items-center px-6 py-2 border-b border-gray-100 hover:bg-blue-50 focus:bg-blue-100 text-left text-sm text-gray-700 transition" data-skill="${skill.toLowerCase()}">
+                            <span>${skill}</span>
+                            <span class="text-[10px] bg-gray-200 text-gray-600 py-0.5 px-2 rounded-full">${peopleCount} os.</span>
+                        </button>`;
+                });
+                menu.innerHTML += html;
+            }
+        }
+
+        function filterSkillsSidebar() {
+            const term = document.getElementById('skillSearch').value.toLowerCase();
+            document.querySelectorAll('.skill-item').forEach(item => {
+                item.style.display = item.dataset.skill.includes(term) ? '' : 'none';
+            });
+        }
+
+        // Akcja naciśnięcia skilla -> Załaduj tablice (karty z wynikami)
+        function loadSkillBoard(skill) {
+            document.getElementById('welcomeMessage').classList.add('hidden');
+            document.getElementById('resultsBoard').classList.remove('hidden');
+            document.getElementById('activeSkillTitle').textContent = skill;
+
+            // Filtruj i segreguj
+            const skillDevs = developers.filter(d => d.skills[skill]);
+            const lvl3 = skillDevs.filter(d => d.skills[skill] === 3);
+            const lvl2 = skillDevs.filter(d => d.skills[skill] === 2);
+            const lvl1 = skillDevs.filter(d => d.skills[skill] === 1);
+
+            document.getElementById('grid-lvl-3').innerHTML = lvl3.map(d => createCard(d, skill)).join('');
+            document.getElementById('level-3-section').style.display = lvl3.length ? 'block' : 'none';
+
+            document.getElementById('grid-lvl-2').innerHTML = lvl2.map(d => createCard(d, skill)).join('');
+            document.getElementById('level-2-section').style.display = lvl2.length ? 'block' : 'none';
+
+            document.getElementById('grid-lvl-1').innerHTML = lvl1.map(d => createCard(d, skill)).join('');
+            document.getElementById('level-1-section').style.display = lvl1.length ? 'block' : 'none';
+        }
+
+        // Komponent Karty (Pokazujemy topowe inne skille, aby dać pełen obraz osoby (T-shape) pomimo fiksacji na jednym skillu)
+        function createCard(dev, activeSkill) {
+            // Znajdz topowe inne skille dla T-shape podglądu
+            let otherSkills = Object.entries(dev.skills)
+                .filter(([s, _]) => s !== activeSkill)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 3)
+                .map(([s, lvl]) => `<span class="text-[10px] border px-1.5 py-0.5 rounded text-gray-500">${s} (${lvl})</span>`)
+                .join('');
+            
+            if(!otherSkills) otherSkills = '<span class="text-[10px] text-gray-400">Brak innych gł. ról</span>';
+
+            // Fake Avatar z inicjałów (do designu UX)
+            const initials = dev.name.substring(0,2).toUpperCase();
+            
+            return `
+                <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition cursor-pointer flex flex-col relative group">
+                    <div class="flex gap-3 items-center mb-3">
+                        <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-500 to-blue-300 flex items-center justify-center text-white font-bold shadow-inner text-sm">${initials}</div>
+                        <div>
+                            <h4 class="text-sm font-bold text-gray-800">${dev.name}</h4>
+                            <p class="text-xs text-gray-500">${dev.role}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-auto border-t pt-2">
+                        <p class="text-[10px] text-gray-400 mb-1 uppercase tracking-wider">Dodatkowe Top Skille:</p>
+                        <div class="flex flex-wrap gap-1">
+                            ${otherSkills}
+                        </div>
+                    </div>
+                    
+                    <!-- Przycisk Zaproś / Kontakt pokazujący się na Hover -->
+                    <button class="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold py-1 px-3 rounded shadow-sm transition">Wybierz</button>
+                </div>
+            `;
+        }
+
+        window.onload = renderSidebar;
+    </script>
+</body>
+</html>
